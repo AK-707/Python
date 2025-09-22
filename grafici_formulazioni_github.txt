@@ -1,0 +1,63 @@
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+import os
+
+# --- CONFIG ---
+EXCEL_PATH = r"C:\Users\nomeutente\Desktop\lotti.xlsx"  # percorso file Excel
+DESKTOP = os.path.expanduser("~/Desktop")  # cartella Desktop per salvare immagini
+
+# Colonne numeriche dei test
+PROPRIETA_NUMERICHE = [
+    "Densità","Etrazione","F snerv [N]","All snerv [%]","F rott [MPa]","All rott [%]",
+    "Eflessione","F fless [MPa]","All fless [%]","MFR","MVR [cm3/10min]",
+    "VST","HDT","Izod","Stabilitàtermica"
+]
+
+# Colonna per distinguere le formulazioni
+COL_FORMULAZIONE = "Formulazione"
+
+# --- LEGGI DATI ---
+df = pd.read_excel(EXCEL_PATH)
+
+# Controlla eventuali valori mancanti
+df_clean = df.dropna(subset=PROPRIETA_NUMERICHE + [COL_FORMULAZIONE])
+
+# --- PULIZIA DATI NUMERICI ---
+for col in PROPRIETA_NUMERICHE:
+    df[col] = df[col].astype(str)
+    df[col] = df[col].str.replace(",", ".", regex=False)
+    df[col] = df[col].str.replace(r"[^0-9.\-eE]", "", regex=True)
+    df[col] = pd.to_numeric(df[col], errors="coerce")
+
+# Rimuove righe senza dati numerici
+df_clean = df.dropna(subset=PROPRIETA_NUMERICHE + [COL_FORMULAZIONE])
+
+# --- MATRICE DI CORRELAZIONE ---
+corr = df_clean[PROPRIETA_NUMERICHE].corr()
+
+plt.figure(figsize=(14,12))
+sns.heatmap(corr, annot=True, cmap="coolwarm", fmt=".2f")
+plt.title("Matrice di correlazione tra proprietà")
+heatmap_path = os.path.join(DESKTOP, "correlazione.png")
+plt.savefig(heatmap_path, bbox_inches="tight")
+plt.show()
+print(f"Heatmap salvata su Desktop: {heatmap_path}")
+
+# --- PAIRPLOT DIVISO PER FORMULAZIONE ---
+formulazioni = df_clean[COL_FORMULAZIONE].unique()
+if len(formulazioni) > 150:
+    print("Attenzione: ci sono molte formulazioni, verranno selezionate solo le prime 10 per il pairplot")
+    df_plot = df_clean[df_clean[COL_FORMULAZIONE].isin(formulazioni[:10])]
+else:
+    df_plot = df_clean
+
+proprieta_pairplot = ["Densità","F snerv [N]","F rott [MPa]","MFR"]
+
+sns.pairplot(df_plot, vars=proprieta_pairplot, hue=COL_FORMULAZIONE, diag_kind="kde", palette="tab10")
+pairplot_path = os.path.join(DESKTOP, "pairplot.png")
+plt.savefig(pairplot_path, bbox_inches="tight")
+plt.show()
+print(f"Pairplot salvato su Desktop: {pairplot_path}")
+
+print("Grafici completati!")
